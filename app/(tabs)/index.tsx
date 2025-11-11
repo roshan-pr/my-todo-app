@@ -1,6 +1,7 @@
+import { InstallPrompt } from '@/components/install-prompt';
 import { DatabaseProvider } from '@nozbe/watermelondb/DatabaseProvider';
 import React from 'react';
-import { SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Platform, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { AddTodo } from '../../src/components/AddTodo';
 import { TodoList } from '../../src/components/TodoList';
 import { database } from '../../src/database';
@@ -15,6 +16,7 @@ export default function HomeScreen() {
         </View>
         <AddTodo />
         <TodoList />
+        <InstallPrompt />
       </SafeAreaView>
     </DatabaseProvider>
   );
@@ -23,7 +25,12 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5'
+    backgroundColor: '#f5f5f5',
+    ...(Platform.OS === 'web' && {
+      maxWidth: 800,
+      width: '100%',
+      alignSelf: 'center',
+    }),
   },
   header: {
     padding: 20,
