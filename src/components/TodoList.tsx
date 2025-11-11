@@ -1,6 +1,6 @@
 import { Q } from '@nozbe/watermelondb';
 import { withObservables } from '@nozbe/watermelondb/react';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { database } from '../database';
 import Todo from '../database/models/Todo';
@@ -10,7 +10,12 @@ interface TodoListProps {
 }
 
 const TodoListComponent: React.FC<TodoListProps> = ({ todos }) => {
+    const [updateTrigger, setUpdateTrigger] = useState(0);
+
     async function toggleTodo(item: Todo) {
+        // Optimistically update the UI immediately
+        setUpdateTrigger(prev => prev + 1);
+
         await database.write(async () => {
             await item.update((todo) => {
                 todo.isComplete = !todo.isComplete;
@@ -19,6 +24,9 @@ const TodoListComponent: React.FC<TodoListProps> = ({ todos }) => {
     }
 
     async function removeTodo(item: Todo) {
+        // Optimistically update the UI immediately
+        setUpdateTrigger(prev => prev + 1);
+
         await database.write(async () => {
             await item.markAsDeleted();
         });
@@ -49,6 +57,12 @@ const TodoListComponent: React.FC<TodoListProps> = ({ todos }) => {
         </View>
     );
 
+    // Create a unique key that changes when any todo's completion state changes
+    // Include updateTrigger to force immediate rerender on toggle
+    const extraData = useMemo(() => {
+        return `${updateTrigger}-${todos.map(todo => `${todo.id}-${todo.isComplete}`).join(',')}`;
+    }, [todos, updateTrigger]);
+
     if (todos.length === 0) {
         return (
             <View style={styles.emptyState}>
@@ -65,15 +79,19 @@ const TodoListComponent: React.FC<TodoListProps> = ({ todos }) => {
             renderItem={renderTodo}
             style={styles.list}
             contentContainerStyle={styles.listContent}
+            extraData={extraData}
         />
     );
 };
 
-// Enhanced the observables to sort by creation date
+// Enhanced the observables to sort by creation date and filter out deleted items
 const enhance = withObservables([], () => ({
     todos: database.collections
         .get<Todo>('todos')
-        .query(Q.sortBy('created_at', Q.desc))
+        .query(
+            Q.where('_status', Q.notEq('deleted')),
+            Q.sortBy('created_at', Q.desc)
+        )
         .observe(),
 }));
 
